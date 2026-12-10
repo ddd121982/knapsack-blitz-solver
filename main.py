@@ -1,20 +1,33 @@
 # 0/1 Knapsack Blitz — exact solver, Python 3.13, standard library only.
 #
-# Input from stdin: T test cases. Each case starts with "N W", then N
-# lines "weight value". Output: one line per case, the maximum total
-# value with total weight at most W. Every answer is the exact optimum;
-# no heuristics, no approximations.
+# IMPORTANT: this bounty grades on files, not stdin/stdout. Each run
+# mounts one input file /input/<id>.in and expects the answers in
+# /output/<id>.out; stdin is closed and stdout is not read. So the
+# program reads /input/<id>.in when /input exists, and only falls
+# back to stdin/stdout for local testing.
+#
+# Input: T test cases. Each case starts with "N W", then N lines
+# "weight value". Output: one line per case, the maximum total value
+# with total weight at most W. Every answer is the exact optimum.
 #
 # Which exact method runs depends on the case, so it stays fast:
+#   * every usable item fits (total usable weight <= W): answer is
+#     the sum of their values — no DP needed.
 #   * N <= 34: meet in the middle — split, enumerate, prune, binary search.
-#   * small capacity: classic one-dimensional DP over weight.
-#   * small total value: DP over value, tracking minimum weight per value.
+#   * small capacity (n * W <= 2,000,000): classic 1-D DP over weight.
+#   * small total value (n * total value <= 2,000,000): DP over value,
+#     tracking minimum weight per value.
 #   * otherwise: sparse DP over (weight, value) states, pruning dominated
 #     states — exact, and fast while the Pareto frontier stays small.
-# Zero-weight items with positive value are always taken for free.
+# Weights are >= 1, values >= 0, so zero-weight items do not occur;
+# items heavier than W are never usable.
 
+import os
 import sys
 from bisect import bisect_right
+
+INPUT_DIR = "/input"
+OUTPUT_DIR = "/output"
 
 
 def solve_mitm(items, cap):
@@ -97,31 +110,26 @@ def solve_sparse_dp(items, cap):
 
 def solve_one(items, cap):
     """Pick the exact method for this case and solve it."""
-    free = 0
-    usable = []
-    for w, v in items:
-        if w <= 0:
-            if v > 0:
-                free += v
-        elif w <= cap:
-            usable.append((w, v))
+    usable = [(w, v) for w, v in items if w <= cap]
     if not usable:
-        return free
+        return 0
+    total_weight = sum(w for w, _ in usable)
+    total_value = sum(v for _, v in usable)
+    if total_weight <= cap:
+        return total_value
     n = len(usable)
     if n <= 34:
-        return free + solve_mitm(usable, cap)
-    total_value = sum(v for _, v in usable)
-    if cap <= 50000 and n * cap <= 20_000_000:
-        return free + solve_weight_dp(usable, cap)
-    if total_value <= 50000 and n * total_value <= 20_000_000:
-        return free + solve_value_dp(usable, total_value, cap)
-    return free + solve_sparse_dp(usable, cap)
+        return solve_mitm(usable, cap)
+    if n * cap <= 2_000_000:
+        return solve_weight_dp(usable, cap)
+    if n * total_value <= 2_000_000:
+        return solve_value_dp(usable, total_value, cap)
+    return solve_sparse_dp(usable, cap)
 
 
-def main():
-    numbers = list(map(int, sys.stdin.buffer.read().split()))
+def solve_numbers(numbers):
     if not numbers:
-        return
+        return []
     t, idx = numbers[0], 1
     out = []
     for _ in range(t):
@@ -136,6 +144,25 @@ def main():
             items.append((numbers[idx], numbers[idx + 1]))
             idx += 2
         out.append(str(solve_one(items, cap)))
+    return out
+
+
+def main():
+    if os.path.isdir(INPUT_DIR):
+        names = [f for f in os.listdir(INPUT_DIR) if f.endswith(".in")]
+        if names:
+            name = sorted(names)[0]
+            with open(os.path.join(INPUT_DIR, name), "rb") as fh:
+                numbers = list(map(int, fh.read().split()))
+            out = solve_numbers(numbers)
+            os.makedirs(OUTPUT_DIR, exist_ok=True)
+            out_name = name[:-3] + ".out"
+            with open(os.path.join(OUTPUT_DIR, out_name), "w") as fh:
+                if out:
+                    fh.write("\n".join(out) + "\n")
+            return
+    numbers = list(map(int, sys.stdin.buffer.read().split()))
+    out = solve_numbers(numbers)
     if out:
         sys.stdout.write("\n".join(out) + "\n")
 
