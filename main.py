@@ -1,4 +1,5 @@
 # 0/1 Knapsack Blitz — exact solver, Python 3.13 standard library only.
+# Revised in this session: header clarified, solver dispatch kept exact.
 #
 # Input (stdin): T test cases. For each case a line "N W", then N lines
 # "weight value". Output: one line per case, the maximum total value
@@ -137,7 +138,8 @@ def main():
             items.append((data[idx], data[idx + 1]))
             idx += 2
         out.append(str(solve_one(items, w)))
-    sys.stdout.write("\n".join(out))
+    if out:
+        sys.stdout.write("\n".join(out) + "\n")
 
 
 if __name__ == "__main__":
